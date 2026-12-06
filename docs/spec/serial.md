@@ -57,6 +57,7 @@ Instead of the FT232H, a **Raspberry Pi Zero 2 W** can sit on the accelerator po
 | On the PC | `rlink.py` and the bridge connect with `tcp:HOST:PORT` instead of a serial port. The Pi passes bytes through unchanged; the PC escapes as usual |
 | Pins | `accel_io[n]` is Pi GPIO n (from the Next's top level, checked by retro-z80 on its board's schematic). So the UART is `accel_io[14]`/`[15]`, CTS and RTS `[16]`/`[17]`: the same pins the Next uses for its own Pi UART |
 | Rescue pin | Pi GPIO 4 (`accel_io[4]`), held low by the Pi, restarts the FPGA from the flash even when the link has stopped working (spec 7, section 7.3) |
+| With the FT232H build | The Next's Pi holds `accel_io[13]` low and drives `[8]` and `[9]`, which the FT232H build reads as RXF# and TXE#. While `[13]` is low (it is pulled up, so high with an FT232H module or nothing fitted), `top_ks3.v` lets go of every FT232H pin (D7–D0, RD#, WR#, SIWU#) and tells the interface there is no data and no room, so the build never fights a fitted Pi |
 
 The UART has no low-delay signal: the Pi forwards bytes as they arrive.
 
