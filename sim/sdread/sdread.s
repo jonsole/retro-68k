@@ -1,14 +1,17 @@
 ; SD card read test ROM (spec 15) for the board: built in place of the
 ; boot ROM, not run in simulation. It only reads: the card's start-up, then
 ; block 0, checked for the boot signature $55,$AA at bytes 510 and 511 (an
-; MBR or a FAT boot sector has it). The card in slot 0 (SDCON.CS0).
+; MBR or a FAT boot sector has it). It tries the card on SDCON.CS0, and if
+; that gives no answer to CMD0, on CS1 (the KS3's internal slot).
 ;
 ; The background colour says how far it got:
 ;
 ;   grey     running
-;   green    block 0 read, and it ends in $55,$AA
-;   blue     block 0 read, but no signature (the card is not formatted?)
-;   red      CMD0: no card, or it does not answer
+;   green    CS0: block 0 read, and it ends in $55,$AA
+;   blue     CS0: block 0 read, but no signature (the card is not formatted?)
+;   cyan     CS1: block 0 read, and it ends in $55,$AA
+;   violet   CS1: block 0 read, but no signature
+;   red      CMD0: no answer on either select line
 ;   orange   CMD8: not a version 2 card
 ;   magenta  ACMD41: the card never became ready
 ;   yellow   reading block 0: no answer or no data
@@ -28,6 +31,8 @@ RED         equ     $C00000
 ORANGE      equ     $E07000
 MAGENTA     equ     $C000C0
 YELLOW      equ     $C0C000
+CYAN        equ     $00A0A0
+VIOLET      equ     $6000C0
 
             org ROM
             dc.l    $010000             ; stack
@@ -43,12 +48,15 @@ start:      move.w  #$2700,sr
             lea     s_hello(pc),a0
             bsr     puts
 
-            move.l  #SLOW,SDCON(a5)
+            move.l  #SDCON_CS0_M,a2                     ; the select line tried
+try:        move.l  #SLOW,SDCON(a5)
             moveq   #10-1,d4                            ; 80 clocks, deselected
 .clk:       moveq   #-1,d0
             bsr     spi
             dbra    d4,.clk
-            move.l  #SLOW|SDCON_CS0_M,SDCON(a5)
+            move.l  a2,d0
+            or.l    #SLOW,d0
+            move.l  d0,SDCON(a5)
 
             move.l  #RED,d7
             lea     s_cmd0(pc),a0
@@ -57,7 +65,16 @@ start:      move.w  #$2700,sr
             move.b  #$95,d3
             bsr     cmd
             cmp.b   #$01,d0
-            bne     failed
+            beq.s   .cmd8
+            cmp.l   #SDCON_CS1_M,a2
+            beq     failed
+            move.l  #SDCON_CS1_M,a2                     ; no answer on CS0: try CS1
+            bra     try
+.cmd8:      lea     s_cs0(pc),a0
+            cmp.l   #SDCON_CS1_M,a2
+            bne.s   .say
+            lea     s_cs1(pc),a0
+.say:       bsr     puts
 
             move.l  #ORANGE,d7
             lea     s_cmd8(pc),a0
@@ -100,7 +117,9 @@ start:      move.w  #$2700,sr
             moveq   #8-1,d2
             bsr     hexn
             bsr     crlf
-            move.l  #FAST|SDCON_CS0_M,SDCON(a5)
+            move.l  a2,d0
+            or.l    #FAST,d0
+            move.l  d0,SDCON(a5)
 
             ; block 0 into BUF (address 0 on standard and high capacity cards alike)
             move.l  #YELLOW,d7
@@ -141,11 +160,19 @@ start:      move.w  #$2700,sr
             bne.s   .nosig
             cmp.b   #$AA,(a1)
             bne.s   .nosig
-            move.l  #GREEN,BGCOLOR(a4)
+            move.l  #GREEN,d0
+            cmp.l   #SDCON_CS1_M,a2
+            bne.s   .ok
+            move.l  #CYAN,d0
+.ok:        move.l  d0,BGCOLOR(a4)
             lea     s_pass(pc),a0
             bsr     puts
             bra.s   hang
-.nosig:     move.l  #BLUE,BGCOLOR(a4)
+.nosig:     move.l  #BLUE,d0
+            cmp.l   #SDCON_CS1_M,a2
+            bne.s   .nos
+            move.l  #VIOLET,d0
+.nos:       move.l  d0,BGCOLOR(a4)
             lea     s_nosig(pc),a0
             bsr     puts
 hang:       bra.s   hang
@@ -244,7 +271,9 @@ s_ocr:      dc.b    "OCR ",0
 s_bytes:    dc.b    "block 0: ",0
 s_pass:     dc.b    "block 0 ends in 55 AA: PASS",13,10,0
 s_nosig:    dc.b    "block 0 has no 55 AA signature",13,10,0
-s_cmd0:     dc.b    "FAIL: CMD0 (no card?)",13,10,0
+s_cmd0:     dc.b    "FAIL: CMD0 on CS0 and CS1 (no card?)",13,10,0
+s_cs0:      dc.b    "card on CS0",13,10,0
+s_cs1:      dc.b    "card on CS1",13,10,0
 s_cmd8:     dc.b    "FAIL: CMD8",13,10,0
 s_acmd41:   dc.b    "FAIL: ACMD41",13,10,0
 s_rd:       dc.b    "FAIL: reading block 0",13,10,0

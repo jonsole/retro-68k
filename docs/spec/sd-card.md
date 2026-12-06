@@ -10,7 +10,7 @@ The SD card is the computer's storage: programs, data, music, pictures. On the Z
 
 | Item | Value |
 |------|-------|
-| Slot | The KS3's SD slot: `sd_sclk`, `sd_mosi`, `sd_miso`, `sd_cs0`. `sd_cs1` (a second card select) is wired and driven, but nothing uses it yet |
+| Slots | Two card selects on shared `sd_sclk`, `sd_mosi` and `sd_miso`: `sd_cs1` is the KS3's **internal slot**, where its card normally is; `sd_cs0` the other. Software tries CS0, then CS1, as the Next's own core does (open point SD3) |
 | Cards | SD, SDHC and SDXC (any size), at 3.3 V |
 | Bus | SPI mode 0, 1 bit each way, most significant bit first |
 | Speed | SPI clock 100 MHz ÷ (2 × CLKDIV): 400 kHz for start-up (CLKDIV 125), 25 MHz after (CLKDIV 2): about 3 MB/s |
@@ -99,7 +99,7 @@ In the system block at `0xF00000` (spec 3, section 4.5).
 |---|------|
 | SD1 | Is 25 MHz SPI reliable on the KS3's wiring with all cards? Test with several brands; fall back to 12.5 MHz (CLKDIV = 4) if not |
 | SD2 | Some cards accept faster SPI clocks after CMD6 "high speed": worth trying later for about 5 MB/s |
-| SD3 | What `sd_cs1` is meant for on the board (a second card on an expansion?), and whether to use it |
+| SD3 | Closed: `sd_cs1` is the KS3's internal slot. On the board (December 2026) a card there gave no answer on CS0 and is read on CS1, as retro-spectrum found. Software, the boot ROM's card start-up included, tries CS0 and then CS1 |
 | SD4 | A hardware host controller (commands, CRCs, blocks, a FIFO), or a FIFO mover (spec 11, open point D4), if the CPU moving every byte turns out too slow: see the earlier draft |
 | SD5 | Card power is always on (no switch), so a crashed card can only be reset with CMD0, not by cycling power |
 
