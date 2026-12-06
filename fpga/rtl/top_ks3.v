@@ -62,8 +62,10 @@ module top_ks3 (
     wire [7:0]  ft_d_i, ft_d_o;
     // A Raspberry Pi in the accelerator socket (the Next's Pi Zero) holds
     // accel_io[13] low and drives [8] and [9] itself. Then the FT232H side
-    // keeps off every pin and sees no data and no room, so nothing fights
-    // the Pi (pulled up, [13] is high with an FT232H module or nothing)
+    // lets go of D7-D0, holds [10]-[12] low (the Pi reads them as the
+    // FPGA's ACK, HAVE and ROOM: low is idle, where the pull-ups would
+    // say otherwise) and sees no data and no room (pulled up, [13] is high
+    // with an FT232H module or nothing)
     (* ASYNC_REG = "TRUE" *) reg [1:0] pi_s = 2'b11;
     always @(posedge clk100) pi_s <= {pi_s[0], !accel_io[13]};
     wire        pi = pi_s[1];
@@ -125,9 +127,9 @@ module top_ks3 (
     generate for (i = 0; i < 8; i = i + 1) begin : ftd
         IOBUF io (.IO(accel_io[i]), .I(ft_d_o[i]), .O(ft_d_i[i]), .T(!ft_d_oe || pi));
     end endgenerate
-    assign accel_io[10] = pi ? 1'bz : ft_rd_n;
-    assign accel_io[11] = pi ? 1'bz : ft_wr_n;
-    assign accel_io[12] = pi ? 1'bz : ft_siwu_n;
+    assign accel_io[10] = ft_rd_n   && !pi;  // with a Pi: its ACK, HAVE, ROOM inputs, held low (idle)
+    assign accel_io[11] = ft_wr_n   && !pi;
+    assign accel_io[12] = ft_siwu_n && !pi;
     assign accel_io[8]  = 1'bz;          // RXF#, TXE#: inputs (pulled up when no module)
     assign accel_io[9]  = 1'bz;
     assign accel_io[27:13] = 15'bz;
