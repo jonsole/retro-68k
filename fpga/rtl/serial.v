@@ -1,9 +1,12 @@
-// USB serial through an FT232H in asynchronous 245 FIFO mode (spec 14):
-// retro68k's registers on retro-hw's serial_link (FIFOs and the command
-// decoder) and ft232h_if (the FT232H pins). See fpga/retro-hw/docs/spec.
+// USB serial through an FT232H in asynchronous 245 FIFO mode, or WiFi
+// through the Next's Raspberry Pi on the same pins (spec 14): retro68k's
+// registers on retro-hw's serial_link (FIFOs and the command decoder) and
+// link_port (picks the FT232H or the Pi from PI#). See fpga/retro-hw/docs/spec.
 `include "regmap.vh"
 
-module serial (
+module serial #(
+    parameter DET = 18                 // link_port: PI# steady for 2^DET clocks before a pick
+) (
     input  wire        clk,            // 100 MHz
     input  wire        rst,            // device reset
     input  wire        us_tick,        // 1 clock every microsecond
@@ -28,7 +31,8 @@ module serial (
     output wire        ft_d_oe,
     output wire        ft_rd_n,
     output wire        ft_wr_n,
-    output wire        ft_siwu_n
+    output wire        ft_siwu_n,
+    input  wire        pi_n            // PI#: low with a Pi in the socket (pulled up)
 );
     // ---------------------------------------------------------------- registers
     wire [15:0] off = {rb_addr[15:2], 2'b00};
@@ -52,9 +56,10 @@ module serial (
     wire        rx_valid, rx_new, tx_full, tx_dropped;
     wire [7:0]  rx_rdata;
     wire [11:0] rx_count, tx_space;
+    wire        chg;                   // link_port: the front end picked changed
 
     serial_link #(.AW(11), .RX_MARGIN(18), .KEY_CMD(0)) link (
-        .clk(clk), .rst(rst), .rx_clear(rst), .tx_clear(rst),
+        .clk(clk), .rst(rst || chg), .rx_clear(rst || chg), .tx_clear(rst || chg),
         .ctl_en(sercon[1]), .ctl_lock(sercon[2]), .tx_en(en), .drop_oldest(sercon[3]),
         .fe_rx_valid(fe_rx_valid), .fe_rx_byte(fe_rx_byte), .fe_rx_room(fe_rx_room),
         .fe_tx_valid(fe_tx_valid), .fe_tx_byte(fe_tx_byte), .fe_tx_pop(fe_tx_pop),
@@ -67,12 +72,15 @@ module serial (
         .cmd_key(), .key_byte()
     );
 
-    ft232h_if fe (
+    // the FT232H or the Pi; chg (the pick changed) empties the FIFOs
+    link_port #(.PI(1), .DET(DET)) fe (
         .clk(clk), .rst(rst), .en(en),
         .rx_valid(fe_rx_valid), .rx_byte(fe_rx_byte), .rx_room(fe_rx_room),
         .tx_valid(fe_tx_valid), .tx_byte(fe_tx_byte), .tx_pop(fe_tx_pop), .tx_empty(fe_tx_empty),
+        .pi(), .ready(), .chg(chg),
         .ft_rxf_n(ft_rxf_n), .ft_txe_n(ft_txe_n), .ft_d_i(ft_d_i), .ft_d_o(ft_d_o),
-        .ft_d_oe(ft_d_oe), .ft_rd_n(ft_rd_n), .ft_wr_n(ft_wr_n), .ft_siwu_n(ft_siwu_n)
+        .ft_d_oe(ft_d_oe), .ft_rd_n(ft_rd_n), .ft_wr_n(ft_wr_n), .ft_siwu_n(ft_siwu_n),
+        .pi_n(pi_n)
     );
 
     // ---------------------------------------------------------------- interrupts
