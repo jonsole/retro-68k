@@ -27,7 +27,7 @@ module tb_serial;
     wire       ft_d_oe, ft_rd_n, ft_wr_n, ft_siwu_n, ft_rxf_n, ft_txe_n;
     assign ft_d = ft_d_oe ? ft_d_o : 8'hzz;
 
-    serial dut (.clk(clk), .rst(rst), .us_tick(1'b0),
+    serial #(.DET(6)) dut (.clk(clk), .rst(rst), .us_tick(1'b0), .pi_n(1'b1),
                 .rb_rd(rb_rd), .rb_wr(rb_wr), .rb_addr(rb_addr), .rb_wdata(rb_wdata), .rb_be(rb_be),
                 .rb_rdata(rb_rdata), .irq(irq),
                 .cmd_break(cmd_break), .cmd_reset(cmd_reset), .cmd_upload(cmd_upload),

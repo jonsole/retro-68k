@@ -71,7 +71,7 @@ module tb;
     wire ps2_clk  = !(ps2_clk_low_h  || ps2_clk_low_k);         // open collector, pulled up
     wire ps2_data = !(ps2_data_low_h || ps2_data_low_k);
 
-    retro68k #(.ROM_INIT("boot.hex")) dut (
+    retro68k #(.ROM_INIT("boot.hex"), .LINK_DET(6)) dut (
         .clk100(clk100), .clk40(clk40), .por100(por), .por40(por),
         .clk_pix(clk_pix), .clk_pix5(clk_pix5),
         .vid_rgb(rgb), .vid_hsync(hs), .vid_vsync(vs), .vid_de(de),
@@ -80,7 +80,7 @@ module tb;
         .sram_oe_n_r(oe_r), .sram_oe_n_f(oe_f), .sram_we_n_r(we_r), .sram_we_n_f(we_f),
         .sram_dq_o(dq_o), .sram_dq_t_r(t_r), .sram_dq_t_f(t_f), .sram_dq_i(dq),
         .ft_rxf_n(ft_rxf_n), .ft_txe_n(ft_txe_n), .ft_d_i(ft_d), .ft_d_o(ft_d_o),
-        .ft_d_oe(ft_d_oe), .ft_rd_n(ft_rd_n), .ft_wr_n(ft_wr_n), .ft_siwu_n(ft_siwu_n),
+        .ft_d_oe(ft_d_oe), .ft_rd_n(ft_rd_n), .ft_wr_n(ft_wr_n), .ft_siwu_n(ft_siwu_n), .ft_pi_n(1'b1),
         .dma_req(dma_req), .dma_we(dma_we), .dma_addr(dma_addr), .dma_wdata(dma_wdata),
         .dma_be(dma_be), .dma_ack(dma_ack), .dma_rvalid(dma_rvalid), .dma_rdata(dma_rdata),
         .sd_sclk(sd_sclk), .sd_mosi(sd_mosi), .sd_cs0_n(sd_cs0_n), .sd_cs1_n(sd_cs1_n), .sd_miso(sd_miso),
