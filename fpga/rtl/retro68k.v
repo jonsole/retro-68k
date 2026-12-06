@@ -5,7 +5,8 @@
 // still to come, so tests can load the memory while the CPU runs.
 module retro68k #(
     parameter ROM_INIT = "boot.hex",
-    parameter [5:0] CHIPMB = 6'd4
+    parameter [5:0] CHIPMB = 6'd4,
+    parameter LINK_DET = 18            // the link's PI# settle time, 2^n clocks (a testbench shortens it)
 ) (
     input  wire        clk100,
     input  wire        clk40,
@@ -30,6 +31,7 @@ module retro68k #(
     input  wire [7:0]  ft_d_i,
     output wire [7:0]  ft_d_o,
     output wire        ft_d_oe, ft_rd_n, ft_wr_n, ft_siwu_n,
+    input  wire        ft_pi_n,        // PI#: low with the Next's Pi in the accelerator socket
 
     // DMA port (tests; later the DMA users)
     input  wire        dma_req, dma_we,
@@ -286,13 +288,14 @@ module retro68k #(
     // The USB link survives resets it causes itself (spec 14), so only power-on resets it
     wire ser_irq;
     wire [3:0] tmr_irq;
-    serial ser (
+    serial #(.DET(LINK_DET)) ser (
         .clk(clk100), .rst(por100), .us_tick(us_tick),
         .rb_rd(rb_rd), .rb_wr(rb_wr), .rb_addr(rb_addr), .rb_wdata(rb_wdata), .rb_be(rb_be),
         .rb_rdata(rd_ser),
         .irq(ser_irq), .cmd_break(cmd_break), .cmd_reset(cmd_reset), .cmd_upload(cmd_upload),
         .ft_rxf_n(ft_rxf_n), .ft_txe_n(ft_txe_n), .ft_d_i(ft_d_i), .ft_d_o(ft_d_o),
-        .ft_d_oe(ft_d_oe), .ft_rd_n(ft_rd_n), .ft_wr_n(ft_wr_n), .ft_siwu_n(ft_siwu_n)
+        .ft_d_oe(ft_d_oe), .ft_rd_n(ft_rd_n), .ft_wr_n(ft_wr_n), .ft_siwu_n(ft_siwu_n),
+        .pi_n(ft_pi_n)
     );
 
     // ---------------------------------------------------------------- video (spec 4)

@@ -2,13 +2,13 @@
 
 Status: **draft for review**
 
-The USB serial link connects the computer to a PC through a small FT232H USB module plugged onto the KS3's accelerator port, or over Wi-Fi through a Raspberry Pi Zero 2 W in the same place (section 2.1). It carries the console (text in and out), program and file uploads, and debug commands. On the PC it appears as an ordinary serial port, so any terminal program works.
+The USB serial link connects the computer to a PC through a small FT232H USB module plugged onto the KS3's accelerator port, or over Wi-Fi through the Next's Raspberry Pi Zero in the same place (section 2.1). It carries the console (text in and out), program and file uploads, and debug commands. On the PC it appears as an ordinary serial port, so any terminal program works.
 
 ## 1. Summary
 
 | Item | Value |
 |------|-------|
-| Hardware | An **FT232H USB module** (e.g. FTDI UM232H-B or an FT232H breakout board) on the KS3's accelerator port (`accel_io`, 3.3 V), wired to the FPGA as an 8-bit parallel FIFO. The module is powered from its own USB cable. Or, as a build option, a **Raspberry Pi Zero 2 W** on the same port, linked by a UART and reached over Wi-Fi (section 2.1) |
+| Hardware | An **FT232H USB module** (e.g. FTDI UM232H-B or an FT232H breakout board) on the KS3's accelerator port (`accel_io`, 3.3 V), wired to the FPGA as an 8-bit parallel FIFO. The module is powered from its own USB cable. Or the Next's **Raspberry Pi Zero** on the same pins, reached over Wi-Fi: every build picks one or the other from PI# (section 2.1) |
 | On the PC | A normal serial port (e.g. `/dev/ttyUSB1` or `COM5`). The baud rate setting is ignored |
 | Speed | Several MB/s each way (the FT232H's asynchronous FIFO mode allows up to about 8 MB/s; the PC side usually sets the real limit) |
 | Flow control | Automatic in hardware, both ways: no data is ever lost and no XON/XOFF or RTS/CTS is needed |
@@ -43,23 +43,20 @@ The FT232H runs in **asynchronous 245 FIFO mode**. Its EEPROM must be set for th
 
 ### 2.1 The Pi link: a second front end
 
-> **Draft, shared with retro-z80** (decided there 1 November 2026). Not built yet.
+> **Shared with retro-z80**, through retro-hw's `link_port` (its `docs/spec/link_port.md`, from retro-spectrum's Pi link, which has run on a KS3 over Wi-Fi).
 
-Instead of the FT232H, a **Raspberry Pi Zero 2 W** can sit on the accelerator port (it is a Raspberry Pi header). The Pi joins the user's Wi-Fi and relays a TCP connection to the FPGA over a UART. The PC then reaches the computer over the network, with the case closed: console, uploads, the debug monitor, and new FPGA designs (spec 7, section 7.2).
+The Next's **Raspberry Pi Zero** can sit in the accelerator socket instead of the FT232H, on the same pins. The Pi joins the user's Wi-Fi and relays a TCP connection to the FPGA. The PC then reaches the computer over the network, with the case closed: console, uploads, the debug monitor.
 
 | Item | Value |
 |------|-------|
-| Choice | A build option: the FT232H front end or the Pi front end, not both at once. Everything behind the front end is the same: the 2 KB FIFOs, the escapes and control commands (section 3), the registers, DMA port 1 |
-| Wiring | The Pi's UART: Pi GPIO 14 (TXD) to the FPGA's receiver, GPIO 15 (RXD) from its transmitter. Flow control on GPIO 16 (CTS, from the FPGA) and GPIO 17 (RTS, from the Pi) |
-| Format | 8 data bits, no parity, 1 stop bit, at 3 Mbaud to start: exact on the Pi's PL011 UART at its default 48 MHz clock, and 100 MHz / 33 on our side (1% fast, well inside a UART's tolerance). 4 Mbaud later, with the Pi's `init_uart_clock=64000000` (open point U7). About 300 KB/s each way |
-| Flow control | The FPGA holds CTS high (stop) while its receive FIFO has fewer than 64 bytes free, so nothing from the Pi is lost. It sends only while RTS is low |
-| Power | From the accelerator port's 5 V pins. The Pi takes up to about 300 mA (open point U9) |
+| Choice | Automatic, in every build: `link_port` reads PI# (`accel_io[13]`, held low by a Pi, pulled up otherwise) and, once it has been steady for 2^18 clocks (2.6 ms), puts the FT232H's interface or the Pi's on the pins. Everything behind is the same: the 2 KB FIFOs, the escapes and control commands (section 3), the registers |
+| After power-on | Neither front end works for those 2.6 ms; the pins are at an idle FT232H's levels. A change of pick later empties both FIFOs |
+| Wiring | The FT232H's pins: D7–D0 on `accel_io[7:0]`; from the Pi DIR (`[8]`, 1: the Pi writes) and REQ (`[9]`); to the Pi ACK (`[10]`), HAVE (`[11]`, a byte waits for the Pi) and ROOM (`[12]`, a byte from the Pi can be taken) |
+| Handshake | Four-phase, led by the Pi, a byte at a time each way: the data is on the pins 4 clocks (40 ns) before ACK rises, and HAVE and ROOM are steady 4 clocks before ACK falls. About 2 MB/s at most; the Pi and its network are slower |
+| Power | From the accelerator port's 5 V pins (open point U9) |
 | On the PC | `rlink.py` and the bridge connect with `tcp:HOST:PORT` instead of a serial port. The Pi passes bytes through unchanged; the PC escapes as usual |
-| Pins | `accel_io[n]` is Pi GPIO n (from the Next's top level, checked by retro-z80 on its board's schematic). So the UART is `accel_io[14]`/`[15]`, CTS and RTS `[16]`/`[17]`: the same pins the Next uses for its own Pi UART |
 | Rescue pin | Pi GPIO 4 (`accel_io[4]`), held low by the Pi, restarts the FPGA from the flash even when the link has stopped working (spec 7, section 7.3) |
-| With the FT232H build | The Next's Pi holds `accel_io[13]` low and drives `[8]` and `[9]`, which the FT232H build reads as RXF# and TXE#. While `[13]` is low (it is pulled up, so high with an FT232H module or nothing fitted), `top_ks3.v` lets go of D7–D0, holds RD#, WR# and SIWU# low (the Pi link's ACK, HAVE and ROOM from the FPGA: low is idle, so the Pi's relay sleeps; let go, the pull-ups would make them 1) and tells the interface there is no data and no room, so the build never fights a fitted Pi |
-
-The UART has no low-delay signal: the Pi forwards bytes as they arrive.
+| Resets | The link, `link_port` included, is reset only at power-on, so the pick survives every other reset (section 4) |
 
 ## 3. Control commands from the PC
 
@@ -152,9 +149,9 @@ In the system area at `0xF00000`. Spec 3 sets the final addresses. All registers
 | U3 | Settled: the upload protocol is in the shared spec `monitor.md`, and the control commands and escapes (section 3) are agreed with retro-z80 |
 | U4 | Should the link offer several logical channels (e.g. console and debugger at once)? For now software can share the one stream |
 | U5 | Synchronous 245 FIFO mode (up to about 40 MB/s): needs the FT232H's 60 MHz CLKOUT and OE# on two more accelerator-port pins |
-| U7 | Try 4 Mbaud (the Pi's UART clock at 64 MHz) once 3 Mbaud works |
-| U8 | Settled: `accel_io[n]` is Pi GPIO n; the UART and flow control on 14–17 and the rescue pin on 4, agreed with retro-z80 |
-| U9 | Whether the accelerator port's 5 V can power a Pi Zero 2 W (up to about 300 mA) |
+| U7 | Closed: no UART. The Pi uses the FT232H's 8-bit pins with retro-spectrum's handshake (section 2.1) |
+| U8 | Settled: `accel_io[n]` is Pi GPIO n; the Pi link on 0–13 (PI# on 13) and the rescue pin on 4, agreed with retro-z80 |
+| U9 | Whether the accelerator port's 5 V is enough for the Pi with its Wi-Fi busy (the Next powers its own Pi from it) |
 | U6 | Which `accel_io` pins carry the 13 signals, and which FT232H module to recommend (pin order, how it plugs onto the Pi header). Provisional in the KS3 build: `accel_io[7:0]` D7–D0, `[8]` RXF#, `[9]` TXE#, `[10]` RD#, `[11]` WR#, `[12]` SIWU# |
 
 ## 8. Tests
@@ -165,4 +162,4 @@ In the system area at `0xF00000`. Spec 3 sets the final addresses. All registers
 - **Control commands and escapes** (`make serial`, and the `+serial` boot test): a frame ending in `0x00` reaches the FIFO at once; `DB DC` and `DB DD` give `C0` and `DB`; BREAK gives one NMI; RESET and UPLOAD reset with the right RESETWHY; none of a command's bytes reach the FIFO; broken commands are dropped; CTLLOCK alone keeps RESET and UPLOAD; with CTLEN and CTLLOCK clear every byte goes on raw.
 - **Interrupts:** RXREADY, RXTIMEOUT, TXREADY and TXOVF at their thresholds.
 - **Latency:** a single byte sent by the computer reaches the PC in well under 16 ms.
-- **Pi link:** in simulation, a UART model at the chosen rate: loopback, escapes and commands, and CTS holding the sender when the receive FIFO is nearly full. On the board, a loopback through the Pi relay.
+- **Pi link:** retro-hw's `test/link_port` (a Pi model with random waits, both ways, against the FIFOs; the FT232H path identical to `ft232h_if`). Here, the machine's tests with PI# high (the FT232H picked). On the board, the console and an upload through the Pi relay over Wi-Fi.
