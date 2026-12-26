@@ -6,7 +6,8 @@
 module retro68k #(
     parameter ROM_INIT = "boot.hex",
     parameter [5:0] CHIPMB = 6'd4,
-    parameter LINK_DET = 18            // the link's PI# settle time, 2^n clocks (a testbench shortens it)
+    parameter LINK_DET = 18,           // the link's PI# settle time, 2^n clocks (a testbench shortens it)
+    parameter FM = 0                   // build the FM synthesiser (spec 18; the KS3 build sets it)
 ) (
     input  wire        clk100,
     input  wire        clk40,
@@ -182,8 +183,8 @@ module retro68k #(
     wire        iack;
     wire [2:0]  iack_level;
     wire [7:0]  iack_vector;
-    wire [31:0] rd_int, rd_vid, rd_tmr, rd_cop, rd_aud, rd_dmx, rd_sd, rd_kb;
-    wire [31:0] rb_rdall = rd_sys | rd_ser | rd_int | rd_vid | rd_tmr | rd_cop | rd_aud | rd_dmx | rd_sd | rd_kb;
+    wire [31:0] rd_int, rd_vid, rd_tmr, rd_cop, rd_aud, rd_dmx, rd_sd, rd_kb, rd_fm;
+    wire [31:0] rb_rdall = rd_sys | rd_ser | rd_int | rd_vid | rd_tmr | rd_cop | rd_aud | rd_dmx | rd_sd | rd_kb | rd_fm;
     wire        berr_ev;
     wire [23:0] berr_addr;
     wire [3:0]  berr_why;
@@ -346,15 +347,30 @@ module retro68k #(
 
     // ---------------------------------------------------------------- audio (spec 6)
     wire aud_irq;
+    wire signed [15:0] fm_l, fm_r;
     audio aud (
         .clk(clk100), .rst(dev_rst),
         .rb_rd(rb_rd), .rb_wr(rb_wr), .rb_addr(rb_addr), .rb_wdata(rb_wdata), .rb_be(rb_be),
-        .rb_rdata(rd_aud), .dmacon(dmacon),
+        .rb_rdata(rd_aud), .dmacon(dmacon), .fm_l(fm_l), .fm_r(fm_r),
         .mem_req(aud_req), .mem_addr(aud_addr), .mem_ack(aud_ack),
         .mem_rvalid(aud_rvalid), .mem_rdata(mem_rdata),
         .irq(aud_irq), .out_l(snd_l), .out_r(snd_r), .tick_done(),
         .dac_l(aud_l), .dac_r(aud_r), .dac_m(aud_m)
     );
+    // ---------------------------------------------------------------- the FM synthesiser (spec 18)
+    // Its settings, wavetables and echo survive a reset (dev_rst); its keys do not
+    generate if (FM) begin : g_fm
+        fm fmu (
+            .clk(clk100), .rst(dev_rst),
+            .rb_rd(rb_rd), .rb_wr(rb_wr), .rb_addr(rb_addr), .rb_wdata(rb_wdata), .rb_be(rb_be),
+            .rb_rdata(rd_fm), .out_l(fm_l), .out_r(fm_r)
+        );
+    end else begin : g_nofm
+        assign rd_fm = 32'd0;
+        assign fm_l  = 16'sd0;
+        assign fm_r  = 16'sd0;
+    end endgenerate
+
     // HDMI takes the mixer's last sample at a fixed 48.008 kHz, whatever
     // AUDRATE is (spec 6, A3), so its stream always matches its 48 kHz label
     reg [11:0] snd_t = 12'd0;

@@ -67,7 +67,7 @@ module top_ks3 (
     wire [15:0] snd_l, snd_r;
     wire        snd_v;
 
-    retro68k #(.ROM_INIT("boot.hex")) sys (
+    retro68k #(.ROM_INIT("boot.hex"), .FM(1)) sys (
         .clk100(clk100), .clk40(clk40), .clk_pix(clk_pix), .clk_pix5(clk_pix5),
         .por100(por), .por40(por),
         .btn_reset_n(!btn_q[0]), .buttons(btn_q[2:1]),

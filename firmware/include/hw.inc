@@ -466,6 +466,21 @@ COPSP                        equ $72C        ; RW, spec 10/6
 COPSP_DEPTH_B                equ $0
 COPSP_DEPTH_W                equ $4
 COPSP_DEPTH_M                equ $F
+FMGATE                       equ $F00        ; RW, spec 18/3.2
+FMGATE_KEYS_B                equ $0
+FMGATE_KEYS_W                equ $10
+FMGATE_KEYS_M                equ $FFFF
+FMWTA                        equ $F04        ; RW, spec 18/3.2
+FMWTA_SAMPLE_B               equ $0
+FMWTA_SAMPLE_W               equ $8
+FMWTA_SAMPLE_M               equ $FF
+FMWTA_TABLE_B                equ $8
+FMWTA_TABLE_W                equ $4
+FMWTA_TABLE_M                equ $F00
+FMWTD                        equ $F08        ; W, spec 18/3.2
+FMWTD_VALUE_B                equ $0
+FMWTD_VALUE_W                equ $10
+FMWTD_VALUE_M                equ $FFFF
 COPR_NUM                     equ $8
 COPR0                        equ $740        ; RW, spec 10/6
 COPR1                        equ $744        ; RW, spec 10/6
@@ -823,6 +838,8 @@ AUD3_LEN                     equ $4A8
 AUD3_STEP                    equ $4AC
 AUD3_VOL                     equ $4B0
 AUD3_POS                     equ $4B4
+FM                           equ $800        ; RW, spec 18/3.1
+FM_SIZE                      equ $700
 PALETTE0                     equ $4000       ; RW, spec 4/6.3
 PALETTE0_SIZE                equ $400
 PALETTE1                     equ $4400       ; RW, spec 4/6.3
@@ -1330,6 +1347,26 @@ VEC_SPURIOUS                 equ $18
 BLT_MASK_NONE                equ $0
 BLT_MASK_IMAGE               equ $1
 BLT_MASK_KEY                 equ $2
+FM_NOTE                      equ $800        ; Note 0: FREQ_LO, FREQ_HI
+FM_NOTE_SPAN                 equ $4          ; Bytes from one note to the next
+FM_ENV                       equ $880        ; Envelope 0: ADSR, ENOTE
+FM_ENV_SPAN                  equ $4          ; Bytes from one envelope to the next
+FM_GEN                       equ $A00        ; Tone generator 0: GA to GG
+FM_GEN_SPAN                  equ $10         ; Bytes from one generator to the next
+FM_CHAN                      equ $C00        ; Channel 0: CCTRL, VOL, FMIX, FCUT, FRES, FSRC, CSEND
+FM_CHAN_SPAN                 equ $10         ; Bytes from one channel to the next
+FM_MVOL                      equ $D00        ; Master volume, 32 = a gain of 1
+FM_MDIST                     equ $D02        ; The amp's distortion
+FM_MCTRL                     equ $D04        ; The amp's biquads on and off
+FM_AMPVOL                    equ $D06        ; The amp's level in the mix
+FM_FBAMT                     equ $D08        ; How much echo comes back
+FM_FBDLY                     equ $D0A        ; The echo's delay, in output samples
+FM_FBSRC                     equ $D0C        ; The node that scales the echo
+FM_BQ                        equ $D20        ; Biquad 0: b0, b1, b2, a1, a2, two words each
+FM_BQ_SPAN                   equ $14         ; Bytes from one biquad to the next
+FM_ENVON                     equ $E00        ; Envelopes worked, 4 bytes
+FM_GENON                     equ $E04        ; Generators worked, 4 bytes
+FM_CHANON                    equ $E08        ; Channels worked (bits 7-0) and the amp (bit 8)
 COP_EXT                      equ $80000000   ; bit 31: 0 = MOVE, 1 = WAIT, SKIP, JUMP or STOP
 COP_OP_SHIFT                 equ $1C         ; bits 30-28: the instruction
 COP_OP_WAIT                  equ $0

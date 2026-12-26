@@ -20,6 +20,9 @@ module audio (
 
     input  wire [15:0] dmacon,
 
+    input  wire signed [15:0] fm_l,    // the FM synthesiser's output (fm.v, spec 18), added to the mix
+    input  wire signed [15:0] fm_r,
+
     // Memory (dmac.v audio channel): reads
     output wire        mem_req,
     output wire [21:1] mem_addr,
@@ -29,9 +32,9 @@ module audio (
 
     output wire        irq,
 
-    output wire signed [15:0] out_l,   // the last output sample
+    output wire signed [15:0] out_l,   // the last output sample, the FM synthesiser's added
     output wire signed [15:0] out_r,
-    output wire        tick_done,      // 1 clock: out_l and out_r are new
+    output wire        tick_done,      // 1 clock: the channels' part of out_l and out_r is new
     output wire        dac_l,          // sigma-delta streams
     output wire        dac_r,
     output wire        dac_m
@@ -64,6 +67,7 @@ module audio (
     // STEP, VOL, POS at 0x00 to 0x14 (CTRL's bits sit one place up here)
     wire        is_ctrl = (off[4:2] == 3'd0);
     wire [23:0] rb_q;
+    wire signed [15:0] eng_l, eng_r;
     audio_engine #(.NCH(4), .AW(21), .LE(0), .INTERP(1), .RDBACK(1)) eng (
         .clk(clk), .rst(rst),
         .rate(rate_c), .start(go), .stop(halt), .on(on), .ev(ev),
@@ -72,7 +76,7 @@ module audio (
         .rb_re(rb_rd && sel_c), .rb_ch(cn), .rb_f(off[4:2]), .rb_q(rb_q),
         .mem_req(mem_req), .mem_addr(mem_addr), .mem_ack(mem_ack),
         .mem_rvalid(mem_rvalid), .mem_rdata(mem_rdata),
-        .out_l(out_l), .out_r(out_r), .out_v(tick_done)
+        .out_l(eng_l), .out_r(eng_r), .out_v(tick_done)
     );
 
     reg  [31:0] g_q;                   // a read of the registers here
@@ -110,6 +114,15 @@ module audio (
             default: ;
         endcase
     end
+
+    // ================================================================ the mix
+    // The channels and the FM synthesiser, each held between its own
+    // samples, added and clipped once
+    function signed [15:0] clip(input signed [16:0] v);
+        clip = (v > 17'sd32767) ? 16'sh7FFF : (v < -17'sd32768) ? 16'sh8000 : v[15:0];
+    endfunction
+    assign out_l = clip(eng_l + fm_l);
+    assign out_r = clip(eng_r + fm_r);
 
     // ================================================================ DACs (retro-hw's sigma_delta2)
     sigma_delta2 sd_l (.clk(clk), .rst(rst), .x(out_l), .y(dac_l));
