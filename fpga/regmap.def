@@ -150,6 +150,12 @@ reg 0x728 COPFLAGS RW  10/6  Z=0 N=1 C=2
 reg 0x72C COPSP   RW   10/6  DEPTH=3:0
 regs COPR 8 0x740 RW 10/6
 
+# FM synthesiser (spec 18): the core's 1,024 words, two to a register, then ours
+area FM       0x0800 0x0700 RW 18/3.1
+reg 0xF00 FMGATE RW  18/3.2  KEYS=15:0
+reg 0xF04 FMWTA  RW  18/3.2  SAMPLE=7:0 TABLE=11:8
+reg 0xF08 FMWTD  W   18/3.2  VALUE=15:0
+
 # Memory areas in the custom block
 area PALETTE0   0x4000 0x0400 RW 4/6.3
 area PALETTE1   0x4400 0x0400 RW 4/6.3
@@ -298,6 +304,29 @@ const VEC_SPURIOUS 24
 const BLT_MASK_NONE  0
 const BLT_MASK_IMAGE 1
 const BLT_MASK_KEY   2
+
+# The FM synthesiser's words (spec 18, section 3.1), as offsets in the
+# custom block: word w is at 0x800 + 2w
+const FM_NOTE      0x0800 "Note 0: FREQ_LO, FREQ_HI"
+const FM_NOTE_SPAN 4      "Bytes from one note to the next"
+const FM_ENV       0x0880 "Envelope 0: ADSR, ENOTE"
+const FM_ENV_SPAN  4      "Bytes from one envelope to the next"
+const FM_GEN       0x0A00 "Tone generator 0: GA to GG"
+const FM_GEN_SPAN  16     "Bytes from one generator to the next"
+const FM_CHAN      0x0C00 "Channel 0: CCTRL, VOL, FMIX, FCUT, FRES, FSRC, CSEND"
+const FM_CHAN_SPAN 16     "Bytes from one channel to the next"
+const FM_MVOL      0x0D00 "Master volume, 32 = a gain of 1"
+const FM_MDIST     0x0D02 "The amp's distortion"
+const FM_MCTRL     0x0D04 "The amp's biquads on and off"
+const FM_AMPVOL    0x0D06 "The amp's level in the mix"
+const FM_FBAMT     0x0D08 "How much echo comes back"
+const FM_FBDLY     0x0D0A "The echo's delay, in output samples"
+const FM_FBSRC     0x0D0C "The node that scales the echo"
+const FM_BQ        0x0D20 "Biquad 0: b0, b1, b2, a1, a2, two words each"
+const FM_BQ_SPAN   20     "Bytes from one biquad to the next"
+const FM_ENVON     0x0E00 "Envelopes worked, 4 bytes"
+const FM_GENON     0x0E04 "Generators worked, 4 bytes"
+const FM_CHANON    0x0E08 "Channels worked (bits 7-0) and the amp (bit 8)"
 
 # Copper instructions (spec 10, section 4)
 const COP_EXT       0x80000000 "bit 31: 0 = MOVE, 1 = WAIT, SKIP, JUMP or STOP"

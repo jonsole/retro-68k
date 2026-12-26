@@ -58,7 +58,8 @@ This spec also replaces spec 2 (memory map), which is folded in here.
 | `0x0300`–`0x03FF` | 256 B | Blitter (`0x300`), rasteriser (`0x340`), and the interrupt flags they share (`0x3F0`) | 11, 17 |
 | `0x0400`–`0x06FF` | 768 B | Audio | 6 |
 | `0x0700`–`0x07FF` | 256 B | Copper | 10 |
-| `0x0800`–`0x3FFF` | | Free | |
+| `0x0800`–`0x0FFF` | 2 KB | FM synthesiser: the core's 1,024 16-bit words (`0x800`–`0xEFF`), then FMGATE, FMWTA and FMWTD | 18 |
+| `0x1000`–`0x3FFF` | | Free | |
 | `0x4000`–`0x4FFF` | 4 KB | Palettes: PALETTE0–2 (one per layer) and SPRPALETTE, each 256 × 32-bit `0x00RRGGBB` | 4, section 6.3 |
 | `0x5000`–`0xFFFF` | | Free | |
 
@@ -207,6 +208,16 @@ Channel n (0–3) at `0x440 + n × 0x20`:
 | `0x728` | COPFLAGS | RW | 10, 6 |
 | `0x72C` | COPSP | RW | 10, 6 |
 | `0x740`–`0x75C` | COPR0–7 | RW | 10, 6 |
+
+### 3.8 FM synthesiser (`0xE00800`)
+
+The core's words are at `0x800`–`0xEFF`, two to a register: word w at `0x800 + 2w`, the even word in the high half (spec 18, section 3.1).
+
+| Offset | Name | Access | Spec |
+|--------|------|--------|------|
+| `0xF00` | FMGATE | RW | 18, 3.2 |
+| `0xF04` | FMWTA | RW | 18, 3.2 |
+| `0xF08` | FMWTD | W | 18, 3.2 |
 
 ## 4. System block (`0xF00000`)
 

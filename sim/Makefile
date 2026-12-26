@@ -23,10 +23,10 @@ HW    := $(ROOT)/fpga/retro-hw
 HW_SRC := $(HW)/rtl/timebase.v $(HW)/rtl/sram_ctl.v $(HW)/rtl/dmac.v $(HW)/rtl/fifo8.v $(HW)/rtl/layer_pix.v $(HW)/rtl/sigma_delta2.v $(HW)/rtl/audio_engine.v $(HW)/rtl/tmds_encoder.v $(HW)/rtl/ps2_core.v $(HW)/rtl/slip_rx.v $(HW)/rtl/serial_link.v $(HW)/rtl/ft232h_if.v
 HW    := $(ROOT)/fpga/retro-hw
 HW_SRC := $(HW)/rtl/timebase.v $(HW)/rtl/sram_ctl.v $(HW)/rtl/dmac.v $(HW)/rtl/fifo8.v $(HW)/rtl/layer_pix.v $(HW)/rtl/sigma_delta2.v $(HW)/rtl/audio_engine.v $(HW)/rtl/tmds_encoder.v $(HW)/rtl/ps2_core.v $(HW)/rtl/slip_rx.v $(HW)/rtl/serial_link.v $(HW)/rtl/ft232h_if.v $(HW)/rtl/sprite_fetch.v $(HW)/rtl/sprite_pix.v $(HW)/rtl/copper_engine.v $(HW)/rtl/blitter.v $(HW)/rtl/raster.v $(HW)/rtl/layer_fetch.v $(HW)/rtl/spi_byte.v $(HW)/rtl/link_port.v $(HW)/rtl/pi_port.v
-RTL_SRC := $(RTL)/cpu_fx68k.v $(RTL)/bus_if.v $(RTL)/bootrom.v $(RTL)/sysregs.v $(RTL)/serial.v $(RTL)/intc.v $(RTL)/timers.v $(RTL)/sprites.v $(RTL)/video.v $(RTL)/copper.v $(RTL)/audio.v $(RTL)/dmx.v $(RTL)/sdspi.v $(RTL)/ps2kb.v $(RTL)/retro68k.v $(HW_SRC)
+RTL_SRC := $(RTL)/cpu_fx68k.v $(RTL)/bus_if.v $(RTL)/bootrom.v $(RTL)/sysregs.v $(RTL)/serial.v $(RTL)/intc.v $(RTL)/timers.v $(RTL)/sprites.v $(RTL)/video.v $(RTL)/copper.v $(RTL)/audio.v $(RTL)/fm.v $(RTL)/dmx.v $(RTL)/sdspi.v $(RTL)/ps2kb.v $(RTL)/retro68k.v $(HW_SRC)
 SIM_SRC := $(HW)/platform/sim/oddr.v $(HW)/sim/sram_model.v $(HW)/sim/ft232h_model.v sd_model.v $(HW)/sim/ps2_model.v tb.v
 
-.PHONY: vtest ctest atest dtest rastest dspeed iotest rtest serial cresume all run frame clean
+.PHONY: fmtest vtest ctest atest dtest rastest dspeed iotest rtest serial cresume all run frame clean
 all: run
 
 $(BUILD):
@@ -140,6 +140,22 @@ iotest: $(BUILD)/tb.vvp $(BUILD)/microrom.mem
 	cp $(BUILD)/microrom.mem $(BUILD)/nanorom.mem $$d/; \
 	(cd $$d && $(VVP) -n ../tb.vvp +rom=iotest.hex +iotest > sim.log); \
 	grep -a "^FAIL\|^PASS\|^---- io" $$d/sim.log || true; \
+	grep -q "^TEST PASSED" $$d/sim.log || { tail -n 20 $$d/sim.log; exit 1; }
+
+# FM synthesiser test (spec 18): the machine built with it (-DFM, its own
+# tb_fm.vvp); a self-checking ROM (the words through both halves and bytes,
+# FMGATE, FMWTA's step), then a note, heard on the HDMI samples
+$(BUILD)/tb_fm.vvp: $(BUILD)/fx68k.v $(RTL_SRC) $(SIM_SRC) $(RTL)/regmap.vh $(HW)/rtl/fm_synth.v
+	$(IVERILOG) -g2005 -Wall -Wno-timescale -Wno-implicit-dimensions -DFM -I $(RTL) -s tb -o $@ \
+	    $(BUILD)/fx68k.v $(RTL_SRC) $(HW)/rtl/fm_synth.v $(SIM_SRC)
+
+fmtest: $(BUILD)/tb_fm.vvp $(BUILD)/microrom.mem
+	@set -e; d=$(BUILD)/fmtest; mkdir -p $$d; \
+	$(VASM) -quiet -Fbin -I $(ROOT)/firmware/include -o $$d/fmtest.bin fmtest/fmtest.s; \
+	python3 $(ROOT)/tools/bin2hex.py $$d/fmtest.bin $$d/fmtest.hex; \
+	cp $(BUILD)/microrom.mem $(BUILD)/nanorom.mem $(HW)/rtl/fm_synth_*.hex $$d/; \
+	(cd $$d && $(VVP) -n ../tb_fm.vvp +rom=fmtest.hex > sim.log); \
+	grep -a "^FAIL\|^PASS\|^---- fm" $$d/sim.log || true; \
 	grep -q "^TEST PASSED" $$d/sim.log || { tail -n 20 $$d/sim.log; exit 1; }
 
 # RESET instruction test (spec 7, section 2.4): the devices are reset, the

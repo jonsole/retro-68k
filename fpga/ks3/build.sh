@@ -68,6 +68,7 @@ if [ "$do_build" = 1 ]; then
     "$vasm" -quiet -Fbin -I "$root/firmware/include" -I "$root/firmware/boot" -o "$out/boot.bin" "$root/firmware/boot/boot.s"
     python3 "$root/tools/bin2hex.py" "$out/boot.bin" "$out/boot.hex"
     cp "$root/fpga/third_party/fx68k/microrom.mem" "$root/fpga/third_party/fx68k/nanorom.mem" "$out/"
+    cp "$root"/fpga/retro-hw/rtl/fm_synth_*.hex "$out/"      # the FM synthesiser's tables
 
     # ---- Vivado
     say "Running Vivado (synthesis, place and route, bitstream): about 10-20 minutes"

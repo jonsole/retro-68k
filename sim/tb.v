@@ -7,6 +7,8 @@
 //   +rom=FILE   load FILE into the boot ROM instead of boot.hex
 //   +serial     after PASS: echo test (with escapes, a broken control
 //               sequence), then the RESET control command; expects a second PASS
+// Compiled with -DFM, the machine has the FM synthesiser (spec 18), and the
+// test counts the HDMI samples it gives (make fmtest)
 `timescale 1ns/1ps
 module tb;
     reg clk200 = 1'b1, clk100 = 1'b1, clk40 = 1'b1;
@@ -71,7 +73,11 @@ module tb;
     wire ps2_clk  = !(ps2_clk_low_h  || ps2_clk_low_k);         // open collector, pulled up
     wire ps2_data = !(ps2_data_low_h || ps2_data_low_k);
 
+`ifdef FM
+    retro68k #(.ROM_INIT("boot.hex"), .LINK_DET(6), .FM(1)) dut (
+`else
     retro68k #(.ROM_INIT("boot.hex"), .LINK_DET(6)) dut (
+`endif
         .clk100(clk100), .clk40(clk40), .por100(por), .por40(por),
         .clk_pix(clk_pix), .clk_pix5(clk_pix5),
         .vid_rgb(rgb), .vid_hsync(hs), .vid_vsync(vs), .vid_de(de),
@@ -210,6 +216,18 @@ module tb;
         end
         ncyc = ncyc + 1;
     end
+
+`ifdef FM
+    // The FM synthesiser: every HDMI sample (no channel plays) must be its
+    // output, and some must be heard
+    integer fm_heard = 0, fm_samples = 0, fm_errors = 0, fm_peak = 0;
+    always @(posedge clk100) if (dut.snd_v && !por) begin
+        fm_samples = fm_samples + 1;
+        if (dut.snd_l !== dut.fm_l || dut.snd_r !== dut.fm_r) fm_errors = fm_errors + 1;
+        if (dut.fm_l != 16'd0) fm_heard = fm_heard + 1;
+        if ($signed(dut.fm_l) > fm_peak) fm_peak = $signed(dut.fm_l);
+    end
+`endif
 
     // Audio log (+audio): every output sample, and how many 1s each DAC
     // stream gave during the sample before (audio.txt, for atest/amodel.py)
@@ -538,6 +556,10 @@ module tb;
                 $display("---- io: keyboard got %h (%0d bytes, %0d bad); SD card: %0d blocks written, %0d errors",
                          kbd.last_rx, kbd.nrx, kbd.rx_bad, sdc.nblocks_w, sdc.errors);
             end
+`ifdef FM
+            $display("---- fm: %0d of %0d samples heard, peak %0d, %0d not the synthesiser's", fm_heard, fm_samples, fm_peak, fm_errors);
+            if (fm_heard == 0 || fm_errors != 0) io_errors = io_errors + 1;
+`endif
             if (ok && sram.errors == 0 && ft.errors == 0 && dma_errors == 0 && serial_errors == 0 && sync_errors == 0 && bm_errors == 0 && io_errors == 0) $display("TEST PASSED");
             else $display("TEST FAILED");
             $finish;

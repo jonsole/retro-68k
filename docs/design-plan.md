@@ -195,6 +195,8 @@ Each block gets a short spec first: its interface, registers, timing and a test 
 14. [`docs/spec/serial.md`](spec/serial.md): **drafted.** FT232H module on the accelerator port in 245 FIFO mode: console and uploads at several MB/s, hardware flow control, BREAK/RESET/UPLOAD commands from the PC
 15. [`docs/spec/sd-card.md`](spec/sd-card.md): **drafted.** SD card as a plain SPI byte master; software does the commands and blocks
 16. [`docs/spec/keyboard.md`](spec/keyboard.md): **drafted.** PS/2 keyboard as a raw byte FIFO
+17. [`docs/spec/rasteriser.md`](spec/rasteriser.md): **built.** Lines and flat-filled triangles through the blitter's minterms
+18. [`docs/spec/fm.md`](spec/fm.md): **drafted.** retro-hw's FM synthesiser in the custom block at `0xE00800`, added to the audio mix (the KS3 build)
 
 ## 4. Phases
 

@@ -522,6 +522,23 @@
 #define COPSP                              HW_REG32(CUSTOM_BASE + COPSP_OFS)
 #define COPSP_DEPTH_SHIFT                  0
 #define COPSP_DEPTH_MASK                   0xFu
+/* FMGATE: RW, spec 18/3.2 */
+#define FMGATE_OFS                         0xF00u
+#define FMGATE                             HW_REG32(CUSTOM_BASE + FMGATE_OFS)
+#define FMGATE_KEYS_SHIFT                  0
+#define FMGATE_KEYS_MASK                   0xFFFFu
+/* FMWTA: RW, spec 18/3.2 */
+#define FMWTA_OFS                          0xF04u
+#define FMWTA                              HW_REG32(CUSTOM_BASE + FMWTA_OFS)
+#define FMWTA_SAMPLE_SHIFT                 0
+#define FMWTA_SAMPLE_MASK                  0xFFu
+#define FMWTA_TABLE_SHIFT                  8
+#define FMWTA_TABLE_MASK                   0xF00u
+/* FMWTD: W, spec 18/3.2 */
+#define FMWTD_OFS                          0xF08u
+#define FMWTD                              HW_REG32(CUSTOM_BASE + FMWTD_OFS)
+#define FMWTD_VALUE_SHIFT                  0
+#define FMWTD_VALUE_MASK                   0xFFFFu
 #define COPR_NUM                           8
 #define COPR_OFS(n)                        (0x740u + 4u * (n))
 #define COPR(n)                            HW_REG32(CUSTOM_BASE + COPR_OFS(n))
@@ -711,6 +728,9 @@
 #define AUD_POS(n)                         HW_REG32(CUSTOM_BASE + AUD_AT(n) + AUD_POS_OFS)
 #define AUD_POS_SAMPLE_SHIFT               0
 #define AUD_POS_SAMPLE_MASK                0x3FFFFFu
+#define FM_OFS                             0x800u
+#define FM_SIZE                            0x700u
+#define FM                                 ((volatile uint32_t *)(uintptr_t)(CUSTOM_BASE + FM_OFS))
 #define PALETTE0_OFS                       0x4000u
 #define PALETTE0_SIZE                      0x400u
 #define PALETTE0                           ((volatile uint32_t *)(uintptr_t)(CUSTOM_BASE + PALETTE0_OFS))
@@ -1256,6 +1276,26 @@ _Static_assert(sizeof(rasjob_t) == 32, "RASJOB layout");
 #define BLT_MASK_NONE                      0x0u
 #define BLT_MASK_IMAGE                     0x1u
 #define BLT_MASK_KEY                       0x2u
+#define FM_NOTE                            0x800u  /* Note 0: FREQ_LO, FREQ_HI */
+#define FM_NOTE_SPAN                       0x4u  /* Bytes from one note to the next */
+#define FM_ENV                             0x880u  /* Envelope 0: ADSR, ENOTE */
+#define FM_ENV_SPAN                        0x4u  /* Bytes from one envelope to the next */
+#define FM_GEN                             0xA00u  /* Tone generator 0: GA to GG */
+#define FM_GEN_SPAN                        0x10u  /* Bytes from one generator to the next */
+#define FM_CHAN                            0xC00u  /* Channel 0: CCTRL, VOL, FMIX, FCUT, FRES, FSRC, CSEND */
+#define FM_CHAN_SPAN                       0x10u  /* Bytes from one channel to the next */
+#define FM_MVOL                            0xD00u  /* Master volume, 32 = a gain of 1 */
+#define FM_MDIST                           0xD02u  /* The amp's distortion */
+#define FM_MCTRL                           0xD04u  /* The amp's biquads on and off */
+#define FM_AMPVOL                          0xD06u  /* The amp's level in the mix */
+#define FM_FBAMT                           0xD08u  /* How much echo comes back */
+#define FM_FBDLY                           0xD0Au  /* The echo's delay, in output samples */
+#define FM_FBSRC                           0xD0Cu  /* The node that scales the echo */
+#define FM_BQ                              0xD20u  /* Biquad 0: b0, b1, b2, a1, a2, two words each */
+#define FM_BQ_SPAN                         0x14u  /* Bytes from one biquad to the next */
+#define FM_ENVON                           0xE00u  /* Envelopes worked, 4 bytes */
+#define FM_GENON                           0xE04u  /* Generators worked, 4 bytes */
+#define FM_CHANON                          0xE08u  /* Channels worked (bits 7-0) and the amp (bit 8) */
 #define COP_EXT                            0x80000000u  /* bit 31: 0 = MOVE, 1 = WAIT, SKIP, JUMP or STOP */
 #define COP_OP_SHIFT                       0x1Cu  /* bits 30-28: the instruction */
 #define COP_OP_WAIT                        0x0u

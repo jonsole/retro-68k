@@ -61,7 +61,9 @@ The unit is retro-hw's `audio_engine` (its `docs/spec/audio_engine.md` has the e
    right = Σ (channel sample × channel right volume) ÷ 256
 ```
 
-A channel sample is 16 bits signed (an 8-bit sample is shifted up by 8), a volume 0–64, so each product fits in 22 bits, and four of them in 24: the result always fits in 16 bits. As on the Amiga, one channel at full volume uses a quarter of the output range, and nothing can clip.
+A channel sample is 16 bits signed (an 8-bit sample is shifted up by 8), a volume 0–64, so each product fits in 22 bits, and four of them in 24: the result always fits in 16 bits. As on the Amiga, one channel at full volume uses a quarter of the output range, and the channels alone cannot clip.
+
+The FM synthesiser's output (spec 18), held between its own samples at a fixed 48.008 kHz, is then added, and the sum is clipped to 16 bits: `out = clip(channels + fm)`. That sum goes to the DACs and to HDMI.
 
 ### 3.3 DAC
 
